@@ -42,6 +42,7 @@
         }
         var btn = document.getElementById("pwa-install");
         if (!btn) return;
+        if (window.top !== window.self) { btn.remove(); return; } // 다른 앱(오락실)의 액자 안 — 설치는 바깥 앱이 맡는다
         var deferred = null;
         var ua = navigator.userAgent || "";
         var isIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && "ontouchend" in document);

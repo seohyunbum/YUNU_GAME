@@ -9,6 +9,7 @@ export const ONBOARDING_GUIDE_STEPS = new Set<string>(["craft_workbench_item", "
 export interface CoachHint {
   key: string;
   action: string;
+  touchAction?: string; // 손가락 조작이 마우스와 다를 때만 — 터치 기기에서 action 대신 보여준다
   accent?: boolean;
 }
 
@@ -18,7 +19,7 @@ export const COACH_HINTS: Record<string, CoachHint> = {
   gather_wood: { key: "E", action: "작은 나무를 바라보고 눌러 나무를 모으세요" },
   find_hammer: { key: "E", action: "걷다 보면 나오는 상자를 열어 망치를 구하세요" },
   craft_workbench_item: { key: "I", action: "가방을 열고 2x2에 나무3+망치1을 넣어 제작대를 만드세요", accent: true },
-  place_workbench: { key: "우클릭", action: "가방에서 제작대를 우클릭해 바닥에 설치하세요", accent: true },
+  place_workbench: { key: "우클릭", action: "가방에서 제작대를 우클릭해 바닥에 설치하세요", touchAction: "가방에서 제작대를 누르고 '설치'를 고르세요", accent: true },
   stock_meat: { key: "좌클릭", action: "동물을 사냥해 고기를 모으고, 배고프면 핫바에서 드세요" },
   gather_leather: { key: "좌클릭", action: "동물을 사냥해 가죽 7개를 모으세요 (가방 재료)" },
   craft_bag: { key: "I", action: "제작대에서 가죽 7개로 가방을 만드세요 (8칸 → 40칸)", accent: true },
@@ -99,6 +100,6 @@ export function updateOnboardingCoach(
       ? (inChapterOne ? { key: "Q", action: `보상 받기 — ${ov.title}`, accent: true } : null)
       : COACH_HINTS[ov.id] ?? null;
   // 터치 기기면 kbd 배지를 모바일 조작 라벨로 치환(공유 상수는 변형하지 않도록 새 객체 생성).
-  const hint: CoachHint | null = baseHint ? { ...baseHint, key: coachKeyFor(baseHint.key, touch) } : null;
+  const hint: CoachHint | null = baseHint ? { ...baseHint, key: coachKeyFor(baseHint.key, touch), action: touch ? baseHint.touchAction ?? baseHint.action : baseHint.action } : null;
   renderCoachBeacon(coachEl, hint, () => { state.coachDismissed = true; state.lastCoachKey = ""; renderCoachBeacon(coachEl, null, () => {}); });
 }

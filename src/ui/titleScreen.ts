@@ -164,9 +164,11 @@ export function renderTitleScreen(titleScreenEl: HTMLElement, view: TitleScreenV
               (playerClass) => `
                 <button class="class-card" data-class-choice="${escapeAttr(playerClass.id)}" type="button">
                   <span>${escapeHtml(playerClass.name)}</span>
-                  <b>${escapeHtml(playerClass.skillName)}</b>
-                  <small>${escapeHtml(playerClass.tagline)}</small>
-                  <em>${escapeHtml(playerClass.passiveLabel)} · ${escapeHtml(playerClass.passiveSummary)}</em>
+                  <i class="class-detail">
+                    <b>${escapeHtml(playerClass.skillName)}</b>
+                    <small>${escapeHtml(playerClass.tagline)}</small>
+                    <em>${escapeHtml(playerClass.passiveLabel)} · ${escapeHtml(playerClass.passiveSummary)}</em>
+                  </i>
                 </button>
               `,
             )
@@ -191,8 +193,10 @@ export function renderTitleScreen(titleScreenEl: HTMLElement, view: TitleScreenV
         <small style="opacity:.7;">저사양: 그림자 끔 · 해상도·시야거리 ↓ → 저사양 노트북도 매끄럽게.</small>
       </div>
       <div class="title-actions">
-        <button data-title-new>새로시작</button>
-        <button data-title-load>불러오기</button>
+        <div class="title-main-actions">
+          <button data-title-new>새로시작</button>
+          <button data-title-load>불러오기</button>
+        </div>
         <button data-title-party>파티</button>
         <button data-title-mini>구슬 튕기기</button>
         <button data-title-lava>용암을 피해라</button>

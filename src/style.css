@@ -4477,34 +4477,111 @@ body.touch-mode .stats-detail {
   display: none;
 }
 
-/* 메뉴(가방/지도/캐릭터/저장): 컴팩트 스탯 아래, 좌상단 1줄 4버튼 */
-body.touch-mode .touch-menu {
-  top: calc(max(10px, env(safe-area-inset-top)) + 96px);
-  left: max(8px, env(safe-area-inset-left));
-  grid-template-columns: repeat(4, auto);
+/* 위쪽 가운데 한 칸 — 퀘스트 카드 / 서브퀘스트 / '다음 할 일'을 차례로 쌓는다(같은 흐름이라 글이 길어져도 서로 안 겹침).
+   폭 340px 는 왼쪽 메뉴 줄(~176px)·오른쪽 미니맵(106px)과 만나지 않는 값. 시점 드래그 영역(z28) 위라 탭이 먹는다. */
+body.touch-mode .right-hud-column {
+  top: max(4px, env(safe-area-inset-top));
+  right: auto;
+  left: 50%;
+  z-index: 31;
+  width: min(340px, calc(100vw - 300px));
   gap: 6px;
+  transform: translateX(-50%);
 }
-body.touch-mode .touch-menu-btn {
-  width: 50px;
-  height: 38px;
-  font-size: 11px;
+body.touch-mode .right-hud-column .objective {
+  inset: auto;
+  width: 100%;
+  max-width: none;
 }
-
-/* 퀘스트: 제목+진행만 — 안내·보상·Q 줄 숨김, 미니맵 아래 좁게 */
-body.touch-mode .objective {
-  top: 172px;
-  right: max(8px, env(safe-area-inset-right));
-  width: min(200px, 40vw);
-  font-size: 11px;
-}
+/* 퀘스트: 제목 한 줄만(제목에 (0/50) 진행이 들어 있다) — 안내·보상·Q 줄·접기 버튼 숨김. 탭하면 하는 법/보상 받기 */
 body.touch-mode .objective-card {
-  padding: 7px 10px;
-  gap: 3px;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 2px 8px;
+  min-height: 40px;
+  padding: 5px 12px;
 }
+body.touch-mode .objective-head {
+  display: contents;
+}
+body.touch-mode .objective-card strong {
+  flex: 1 1 60%;
+  font-size: 14px;
+}
+body.touch-mode .objective-card strong::before {
+  content: "📜 ";
+}
+body.touch-mode .objective-card:not(.objective-ready) .objective-kicker,
+body.touch-mode .objective-progress,
+body.touch-mode .objective-collapse-btn,
 body.touch-mode .objective-detail,
 body.touch-mode .objective-reward,
 body.touch-mode .objective-action {
   display: none;
+}
+body.touch-mode .objective-ready .objective-kicker {
+  flex: 1 0 100%;
+  justify-content: center;
+}
+body.touch-mode .objective-ready .objective-kicker::after {
+  content: "여기를 눌러요";
+  margin-left: 6px;
+}
+body.touch-mode .right-hud-column .coach-beacon {
+  position: static;
+  max-width: none;
+  gap: 8px;
+  padding: 1px 1px 1px 10px;
+  font-size: 13px;
+  transform: none;
+}
+body.touch-mode .coach-beacon .coach-tag {
+  display: none;
+}
+body.touch-mode .coach-beacon .coach-close {
+  width: 40px;
+  height: 40px;
+  background: transparent;
+}
+/* 서브퀘스트: 평소엔 제목·진행 한 줄, 이장 대화 중엔 화면 안에서 스크롤 */
+body.touch-mode .subquest-panel {
+  max-height: calc(var(--app-height, 100dvh) - 60px);
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+body.touch-mode .subquest-panel:not(.subquest-dialog) {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+body.touch-mode .subquest-panel:not(.subquest-dialog) :is(.subquest-title, .subquest-rarity, .subquest-submit, .subquest-reward) {
+  display: none;
+}
+body.touch-mode .subquest-panel:not(.subquest-dialog) .subquest-card {
+  padding: 3px 8px;
+}
+/* 보스 체력바·요새 진행 표시도 같은 가운데 칸 폭으로 — 보스가 나오면 퀘스트 칸이 아래로 비켜난다 */
+body.touch-mode .boss-bar {
+  top: max(4px, env(safe-area-inset-top));
+  width: min(340px, calc(100vw - 300px));
+}
+body.touch-mode .boss-title {
+  margin-bottom: 2px;
+  font-size: 13px;
+}
+body.touch-mode .boss-meter {
+  height: 12px;
+}
+body.touch-mode .boss-hp {
+  margin-top: 0;
+  font-size: 10px;
+}
+body.touch-mode .boss-bar:not(.hidden) ~ .right-hud-column {
+  top: calc(max(4px, env(safe-area-inset-top)) + 50px);
+}
+body.touch-mode .siege-hud {
+  top: 112px;
+  padding: 4px 12px;
+  font-size: 12px;
 }
 
 /* 데스크톱 컨텍스트/포인터락 안내("화면 클릭…")는 터치에서 숨김 */
@@ -4552,28 +4629,49 @@ body.touch-mode [data-minimap] {
   transform: translateY(-12px) scale(0.7);
   transform-origin: top right;
 }
-/* 안내 메시지(showMessage): 중앙 큰 팝업 → 우상단 작게(미니맵 위에 잠깐 겹쳐 뜸). 플레이 화면 가림 최소화 */
+/* 안내 메시지(showMessage): 중앙 큰 팝업 → 미니맵 바로 아래에 작게. (미니맵은 body 에 붙어 .game-ui 전체보다 위라, 겹쳐 두면 글이 가려진다)
+   폭은 가운데 퀘스트 칸(반폭 170px)까지만 — 글이 길면 아래로 늘어난다. */
 body.touch-mode .message {
-  top: max(6px, env(safe-area-inset-top));
+  top: calc(max(6px, env(safe-area-inset-top)) + 108px);
   left: auto;
   right: max(8px, env(safe-area-inset-right));
   transform: none;
-  max-width: min(52vw, 340px);
+  max-width: calc(50vw - 186px);
   min-height: 0;
   padding: 6px 10px;
   font-size: 12px;
   line-height: 1.3;
-  z-index: 45; /* 미니맵(z40) 위에 */
+  word-break: keep-all;
 }
-/* 메뉴: 스탯 절반 축소에 맞춰 위로 + 6버튼 3열 + 80% 크기 */
+body.touch-mode .message:empty {
+  padding: 0;
+}
+body.touch-mode .message-pop {
+  animation-name: message-pop-touch; /* 기본 등장 동작은 가운데 정렬(-50%) 기준이라 오른쪽 정렬에선 옆으로 튄다 */
+}
+@keyframes message-pop-touch {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+/* 메뉴: 스탯 아래 한 줄(가방·캐릭터·메뉴) — 높이 42px, 글자는 한 줄. 나머지는 메뉴 창(.touch-sheet) */
 body.touch-mode .touch-menu {
-  top: calc(max(10px, env(safe-area-inset-top)) + 50px);
-  grid-template-columns: repeat(3, auto);
+  top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+  display: flex;
+  gap: 6px;
+}
+body.touch-mode .touch-attack {
+  line-height: 1.2;
+  word-break: keep-all; /* '👊' / '공격' 두 줄 — '공/격'으로 꺾이지 않게 */
 }
 body.touch-mode .touch-menu-btn {
-  width: 40px;
-  height: 30px;
-  font-size: 9px;
+  width: auto;
+  min-width: 50px;
+  height: 42px;
+  padding: 0 9px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 /* 점프·사용 80% (공격·조이스틱은 유지) */
 body.touch-mode .touch-jump {
@@ -4616,6 +4714,9 @@ body.touch-mode .inventory-panel > *,
 body.touch-mode .character-panel > * {
   zoom: 0.75;
 }
+body.touch-mode .skill-hotkey {
+  display: none; /* R·T·F·G 글쇠 표시는 손가락에겐 뜻이 없다 */
+}
 /* 스킬바 아이콘 탭 = 스킬 발동 (.skill-bar 가 pointer-events:none 이라 탭이 통과돼 안 먹던 문제) */
 body.touch-mode .skill-bar {
   z-index: 30;
@@ -4623,24 +4724,342 @@ body.touch-mode .skill-bar {
 body.touch-mode .skill-tile {
   pointer-events: auto;
 }
-/* 퀘스트 박스: look-zone(z28) 위로(보상 탭 영역 확보) + 미니맵(70% 축소) 바로 아래로(우측 시점드래그 영역 확보) */
-body.touch-mode .objective {
-  z-index: 30;
-  top: 2px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%) scale(0.9);
-  transform-origin: top center;
-}
 /* 핫바·스킬바 90% 축소 + 스킬바를 핫바 가까이 아래로 */
 body.touch-mode .hotbar {
   transform: translateX(-50%) scale(0.9);
   transform-origin: bottom center;
 }
 body.touch-mode .skill-bar {
-  bottom: 64px;
+  bottom: 74px; /* 핫바 윗변(68px) 위 — 이름표가 핫바에 걸치지 않게 */
   transform: translateX(-50%) scale(0.9);
   transform-origin: bottom center;
+}
+
+/* '메뉴' 창 — 저장·불러오기·파티·전체화면 + 떨어진 줄의 새로시작 (showTouchMenu) */
+.touch-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+.touch-sheet-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: min(380px, 92vw);
+  max-height: calc(var(--app-height, 100dvh) - 16px);
+  padding: 12px;
+  overflow-y: auto;
+  border: 2px solid rgba(148, 163, 184, 0.5);
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.97);
+  color: #f1f5f9;
+}
+.touch-sheet-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 6px;
+  font-size: 18px;
+  font-weight: 900;
+}
+.touch-sheet button {
+  min-height: 52px;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.85);
+  color: #fff;
+  font: 800 16px/1.2 inherit;
+  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-sheet .touch-sheet-close {
+  min-height: 42px;
+  padding: 0 14px;
+  background: rgba(51, 65, 85, 0.9);
+  font-size: 14px;
+}
+.touch-sheet .wide {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  border-color: rgba(251, 191, 36, 0.6);
+  background: rgba(120, 53, 15, 0.85);
+}
+.touch-sheet .wide small {
+  margin-left: 8px;
+  color: #fde68a;
+  font-size: 12px;
+}
+
+/* 오락실 앱 액자(iframe) 안 — 전체화면은 바깥 앱이 맡으므로 게임의 전체화면 버튼은 모두 숨김 */
+.in-frame [data-title-fullscreen],
+.in-frame [data-fullscreen-toggle] {
+  display: none;
+}
+
+/* ===== 터치 타이틀 — 한 화면에서 고르고 바로 시작. 새로시작/불러오기는 아래 막대에 고정, 직업은 작은 카드 + 고른 직업만 설명 ===== */
+.title-main-actions,
+.class-detail {
+  display: contents; /* 데스크톱: 묶음 상자가 없는 것과 같은 모습 */
+  font-style: normal;
+}
+body.touch-mode {
+  --title-bar: calc(62px + env(safe-area-inset-bottom));
+  --class-detail: 106px;
+}
+body.touch-mode .title-frame {
+  display: none;
+}
+body.touch-mode .title-menu {
+  inset: 0 0 var(--title-bar);
+  width: auto;
+  max-height: none;
+  padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 12px max(14px, env(safe-area-inset-left));
+}
+body.touch-mode .title-topbar {
+  margin: 0 0 6px !important; /* 인라인 여백 */
+}
+body.touch-mode .title-kicker {
+  min-height: 24px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+body.touch-mode .title-menu h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+  line-height: 1.1;
+}
+body.touch-mode .title-menu .title-nickname,
+body.touch-mode .title-menu .title-points {
+  display: inline-block;
+  margin: 0 12px 0 0 !important;
+  font-size: 13px;
+}
+body.touch-mode .class-select {
+  max-width: none;
+  margin: 8px 0;
+  padding: 8px;
+}
+body.touch-mode .class-select > strong {
+  margin-bottom: 6px;
+}
+body.touch-mode .class-grid {
+  position: relative;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-bottom: calc(var(--class-detail) + 6px); /* 고른 직업 설명 자리 — 고르기 전후로 화면이 밀리지 않게 미리 비워 둔다 */
+}
+body.touch-mode .class-grid::after {
+  content: "👆 하고 싶은 직업을 하나 눌러요";
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: var(--class-detail);
+  border: 1px dashed rgba(253, 230, 138, 0.6);
+  border-radius: 8px;
+  color: #fde68a;
+  font-size: 14px;
+  font-weight: 800;
+}
+body.touch-mode .class-card,
+body.touch-mode .class-card:active:not(:disabled) {
+  position: static; /* 설명 칸(.class-detail)의 기준은 카드가 아니라 .class-grid — transform 도 기준이 되므로 끈다 */
+  min-height: 56px;
+  padding: 4px 2px;
+  border-width: 2px;
+  text-align: center;
+  transform: none;
+}
+body.touch-mode .class-card:not(.selected) {
+  border-color: rgba(226, 232, 240, 0.24);
+  background: rgba(15, 23, 42, 0.64); /* 터치에선 :hover 가 남아 안 고른 카드가 고른 것처럼 보인다 */
+}
+body.touch-mode .class-card.selected {
+  border-color: #ffe24a;
+  background: linear-gradient(180deg, #2563eb, #1e40af);
+  box-shadow: 0 0 0 2px rgba(255, 226, 74, 0.45);
+}
+body.touch-mode .class-card span {
+  position: relative;
+  margin: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+body.touch-mode .class-card span::before {
+  display: block;
+  font-size: 20px;
+  line-height: 1.25;
+}
+body.touch-mode .class-card[data-class-choice="warrior"] span::before { content: "⚔️"; }
+body.touch-mode .class-card[data-class-choice="healer"] span::before { content: "💚"; }
+body.touch-mode .class-card[data-class-choice="mage"] span::before { content: "🔮"; }
+body.touch-mode .class-card[data-class-choice="summoner"] span::before { content: "🦅"; }
+body.touch-mode .class-card[data-class-choice="gunner"] span::before { content: "🔫"; }
+body.touch-mode .class-card[data-class-choice="samurai"] span::before { content: "🗡️"; }
+body.touch-mode .class-card[data-class-choice="tanker"] span::before { content: "🛡️"; }
+body.touch-mode .class-card.selected span::after {
+  content: "✓";
+  position: absolute;
+  top: 0;
+  right: 4px;
+  color: #ffe24a;
+  font-size: 18px;
+  line-height: 1;
+}
+body.touch-mode .class-detail {
+  display: none;
+}
+body.touch-mode .class-card.selected .class-detail {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: block;
+  height: var(--class-detail);
+  padding: 7px 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 226, 74, 0.6);
+  border-radius: 8px;
+  background: #14213a;
+  text-align: left;
+}
+body.touch-mode .class-detail :is(b, small) {
+  display: inline;
+  margin: 0 8px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+body.touch-mode .class-detail em {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+body.touch-mode .difficulty-select,
+body.touch-mode .quality-select {
+  display: inline-block;
+  margin: 0 20px 6px 0;
+  font-size: 12px;
+  vertical-align: top;
+}
+body.touch-mode :is(.difficulty-select, .quality-select) small {
+  display: none;
+}
+body.touch-mode :is(.difficulty-grid, .quality-grid) {
+  margin: 4px 0 !important; /* 인라인 여백 */
+}
+body.touch-mode :is(.difficulty-btn, .quality-btn) {
+  min-height: 44px;
+}
+body.touch-mode .difficulty-btn.selected {
+  background: #f4d488 !important; /* 인라인 배경 — 품질 버튼의 고른 색과 같게 */
+  color: #1a2b1f !important;
+  font-weight: 800;
+}
+body.touch-mode .title-actions button {
+  min-width: 128px;
+  min-height: 46px;
+}
+/* 화면 아래 고정 막대. bottom:0 대신 게임 높이(--app-height) 기준 — 100dvh 가 하단 툴바를 못 빼는 브라우저에서도 안 잘린다 */
+body.touch-mode .title-main-actions {
+  position: fixed;
+  top: calc(var(--app-height, 100dvh) - var(--title-bar));
+  right: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  gap: 10px;
+  height: var(--title-bar);
+  padding: 6px max(14px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  background: rgba(5, 12, 24, 0.9);
+}
+body.touch-mode .title-main-actions button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 50px;
+  box-shadow: none;
+  font-size: 18px;
+}
+body.touch-mode .title-main-actions [data-title-new] {
+  flex-grow: 1.4;
+}
+/* 타이틀에서도 안내 문구를 보여준다("먼저 직업을 선택하세요"·"저장 파일이 없습니다" — 안 보이면 버튼이 고장 난 것 같다) */
+body.touch-mode .game-ui.title-active > .message:not(:empty) {
+  top: auto;
+  right: auto;
+  bottom: calc(var(--title-bar) + 8px);
+  left: 50%;
+  z-index: 66;
+  display: block;
+  width: max-content;
+  max-width: 92vw;
+  font-size: 14px;
+  transform: translateX(-50%);
+  animation: title-toast 3.6s ease both;
+}
+@keyframes title-toast {
+  0%, 100% { opacity: 0; }
+  6%, 88% { opacity: 1; }
+}
+@media (orientation: landscape) {
+  body.touch-mode {
+    --class-detail: 56px;
+  }
+  body.touch-mode .title-topbar,
+  body.touch-mode .title-menu h1 {
+    display: inline-flex !important; /* 인라인 flex */
+    margin: 0 12px 0 0 !important;
+    vertical-align: middle;
+  }
+  body.touch-mode .title-menu h1 {
+    font-size: 22px;
+  }
+  body.touch-mode .class-select > strong {
+    display: none; /* 빈 설명 칸의 안내가 같은 말을 한다 */
+  }
+  body.touch-mode .class-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* 앱 설치 버튼(index.html) — 터치에선 타이틀 오른쪽 위 구석에만. 게임 중·다른 창이 떠 있을 때는 숨긴다 */
+body.touch-mode #pwa-install {
+  right: max(10px, env(safe-area-inset-right));
+  left: auto !important;
+  z-index: 100 !important;
+  padding: 6px 12px !important;
+  transform: none !important;
+}
+body.touch-mode.in-game #pwa-install {
+  display: none;
+}
+body.touch-mode:has(.nickname-overlay, .title-menu.mini-hidden, .title-active > .panel-layer > *) #pwa-install {
+  display: none;
+}
+
+/* 불러오기 창 — 좁은 화면에서 제목이 두 줄로 꺾이고 버튼이 몰리던 것 정리 */
+body.touch-mode .load-panel header {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+body.touch-mode .load-panel h2 {
+  margin-bottom: 2px;
+  font-size: 18px;
+}
+body.touch-mode .load-panel p {
+  margin: 2px 0;
+}
+body.touch-mode .load-panel .save-file-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+body.touch-mode .load-panel button {
+  min-height: 42px;
 }
 
 /* 설치물(제작대/제련대/분쇄기) 탭 시 사용/줍기 선택창 — 터치 전용, showStationChoice 가 그 순간만 생성 */

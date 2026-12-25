@@ -1,4 +1,4 @@
-import { toggleFullscreen } from "../game/platform";
+import { isInFrame, toggleFullscreen } from "../game/platform";
 import { renderControlsGuide } from "./controlsGuide";
 import { applyCollapseState, toggleCollapse } from "./collapsiblePanel";
 import { renderSaveControls, renderTitleScreen, type TitlePlayerClassView } from "./titleScreen";
@@ -78,6 +78,7 @@ export function setupGameUi(elements: GameUiElements, options: GameUiSetupOption
   } = elements;
 
   uiRoot.className = "game-ui";
+  document.body.classList.toggle("in-frame", isInFrame()); // 오락실 앱 액자 안 — 전체화면 버튼들을 CSS 로 숨긴다
   statsEl.className = "stats";
   objectiveEl.className = "objective";
   applyCollapseState(objectiveEl, "quest"); // 저장된 퀘스트 접힘 상태 복원 (카드 innerHTML 재렌더에도 컨테이너 클래스는 보존)

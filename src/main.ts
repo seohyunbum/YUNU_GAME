@@ -347,7 +347,7 @@ import { tickMinimap, type MinimapContext } from "./ui/minimap";
 import { buildSkillSlots } from "./ui/skillBar";
 import { sortInventory } from "./game/inventorySort";
 import { renderInventoryPanel as renderInventoryPanelView } from "./ui/inventoryPanel";
-import { renderLoadGamePanel as renderLoadGamePanelView, setLoadPanelNotice } from "./ui/loadGamePanel";
+import { offersAutosaveFirst, renderLoadGamePanel as renderLoadGamePanelView, setLoadPanelNotice } from "./ui/loadGamePanel";
 import { renderSaveOverwritePanel as renderSaveOverwritePanelView } from "./ui/saveOverwritePanel";
 import { renderRegionMapPanel } from "./ui/mapPanel";
 import { setLoadButtonsBusy, setupGameUi } from "./ui/setupUi";
@@ -6138,7 +6138,7 @@ class WildernessGame {
         // 수동 저장은 없어도 자동저장이 있으면 패널을 열어 복구 가능하게 (실수 이탈 복구의 핵심 경로)
         this.hideMiniGame(false); this.hideLavaMiniGame(false); this.hideSmithingMiniGame(false); this.openPanel("loadGame"); return;
       }
-      if (saves.length > 1) {
+      if (saves.length > 1 || offersAutosaveFirst(saves, readAutosaveSlots(this.nickname))) { // 터치: 저장 1개뿐이어도 자동저장이 더 새로우면 고르게 한다
         this.hideMiniGame(false);
         this.hideLavaMiniGame(false);
         this.hideSmithingMiniGame(false);
@@ -6235,7 +6235,7 @@ class WildernessGame {
       this.openPanel("loadGame"); return; // 수동 저장은 없어도 자동저장이 있으면 복구 패널을 연다
     }
 
-    if (saves.length > 1) {
+    if (saves.length > 1 || offersAutosaveFirst(saves, readAutosaveSlots(this.nickname))) {
       this.openPanel("loadGame");
       return;
     }

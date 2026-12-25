@@ -59,6 +59,19 @@ try {
   // ── 8. 경계값: 정확히 데드존 = OFF(초과해야 ON) ──
   assert(!joystickKeyState(0, -DZ, DZ).KeyW, "exactly at deadzone (ny=-0.35) must be OFF (strict >)");
   assert(joystickKeyState(0, -DZ - 0.001, DZ).KeyW, "just past deadzone must be ON");
+
+  // ── 9. 액자(iframe) 감지: SSR 안전 ──
+  assert(platform.isInFrame() === false, "isInFrame() must be false (and not throw) when window is absent (SSR safety)");
+
+  // ── 10. 터치 불러오기: 자동저장이 더 새로울 때만 먼저 권한다(옛 저장이 바로 열려 놀던 만큼을 잃지 않게) ──
+  const { offersAutosaveFirst } = await server.ssrLoadModule("/src/ui/loadGamePanel.ts");
+  const at = (minute) => ({ savedAt: `2026-01-01T00:${String(minute).padStart(2, "0")}:00.000Z` });
+  assert(offersAutosaveFirst([], [at(5)], true), "no manual save + autosave = offer autosave first");
+  assert(offersAutosaveFirst([at(3)], [at(1), at(5)], true), "newest autosave newer than the only manual save = offer autosave first");
+  assert(!offersAutosaveFirst([at(3), at(9)], [at(5)], true), "a manual save newer than every autosave = keep manual saves first");
+  assert(!offersAutosaveFirst([at(5)], [at(5)], true), "same time = the manual save wins");
+  assert(!offersAutosaveFirst([], [], true), "no autosave = never offered");
+  assert(!offersAutosaveFirst([], [at(5)], false), "desktop keeps its old behaviour");
 } finally {
   await server.close();
 }
@@ -71,4 +84,5 @@ if (problems.length > 0) {
 console.log(JSON.stringify({ ok: true, suite: "mobile", checks: [
   "platform: isTouchDevice() SSR-safe (false, no throw)",
   "joystick: deadzone suppresses noise; 4-direction; W/S mutually exclusive; diagonals; sprint only forward+beyond-threshold; NaN/Inf => safe stop; deadzone boundary strict",
+  "frame: isInFrame() SSR-safe; touch load: newer autosave offered first, desktop unchanged",
 ] }, null, 2));

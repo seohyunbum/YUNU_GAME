@@ -46,6 +46,12 @@ export function isTouchDevice(): boolean {
   return (coarse && noHover) || (touchPoints && (coarse || uaMobile));
 }
 
+// 다른 페이지의 액자(iframe) 안에서 열렸나 — 모바일 오락실 앱이 이 게임을 통째로 끼워 넣는다.
+// 그때 전체화면·가로 잠금·앱 설치·나가기는 바깥 앱이 맡으므로 게임 쪽은 손대지 않는다(전체화면을 또 요청하면 바깥 '나가기' 버튼이 가려진다).
+export function isInFrame(): boolean {
+  return typeof window !== "undefined" && window.top !== window.self;
+}
+
 // 진짜 폰/태블릿인가 — orientation lock 은 실제 모바일에서만 시도(데스크톱 ?touch=1 강제 모드는 전체화면만).
 function isRealMobileDevice(): boolean {
   if (typeof navigator === "undefined") return false;
@@ -55,7 +61,7 @@ function isRealMobileDevice(): boolean {
 // 데스크탑 포함 전체화면 토글 — 타이틀 버튼·Alt+Enter 에서 호출(사용자 제스처 내 동기 호출 필수).
 // feature-detect + catch: 미지원(iPhone 등)·권한 거부 시 조용히 무시. F11(브라우저 네이티브)과는 독립.
 export function toggleFullscreen(): void {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || isInFrame()) return;
   const doc = document as Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void };
   const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
   try {
@@ -77,7 +83,7 @@ export function toggleFullscreen(): void {
 // ※ 반드시 사용자 제스처(클릭) 안에서 동기 호출해야 브라우저 정책을 충족한다(새로시작/불러오기 버튼 클릭에서 호출). iOS Safari 는 두 API 모두 미제공 → no-op(가로 안내 오버레이로 폴백).
 // 데스크톱도 기본 전체화면(2026-07-04) — 브라우저 정책상 ESC/F11 로 나가는 건 웹에서 막을 수 없으므로, 재진입은 Alt+Enter·HUD 전체화면 아이콘으로 안내.
 export function enterLandscapeFullscreen(): void {
-  if (typeof document === "undefined") return;
+  if (typeof document === "undefined" || isInFrame()) return;
   const el = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
   const lockLandscape = () => {
     if (!isRealMobileDevice()) return; // 데스크톱 터치모드: 전체화면만, lock 생략

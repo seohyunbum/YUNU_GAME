@@ -1,4 +1,5 @@
 import { TOUCH_SPRINT_THRESHOLD } from "../game/constants";
+import { isInFrame, toggleFullscreen } from "../game/platform";
 
 // 모바일 터치 컨트롤(가로 모드) — 좌 조이스틱(이동)·우측 드래그(시점)·화면 버튼(점프/공격/스킬/핫바/메뉴).
 // 순수 표현+입력 리프(main.ts import 금지). 게임과는 좁은 콜백으로만 통신.
@@ -99,6 +100,44 @@ export function showSlotActionChoice(parent: HTMLElement, cb: { onMove: () => vo
   parent.append(overlay);
 }
 
+export interface TouchMenuItem {
+  icon: string;
+  label: string;
+  hint?: string; // 있으면 아래 한 줄을 따로 차지하는 버튼(되돌리기 어려운 동작 — 다른 버튼과 떨어뜨린다)
+  run: () => void;
+}
+
+// '메뉴' 창 — 자주 안 쓰는 버튼(저장·불러오기·파티·전체화면·새로시작)을 큰 버튼으로 모아 그 순간만 띄운다.
+// click 으로 받는다: 누른 채 손가락을 밖으로 빼면 취소되고, 전체화면 요청도 click 이어야 브라우저가 허락한다.
+export function showTouchMenu(parent: HTMLElement, items: TouchMenuItem[]): void {
+  parent.querySelector(".touch-sheet")?.remove();
+  const overlay = document.createElement("div");
+  overlay.className = "touch-sheet";
+  const box = document.createElement("div");
+  box.className = "touch-sheet-box";
+  const head = document.createElement("div");
+  head.className = "touch-sheet-head";
+  head.textContent = "메뉴";
+  const make = (cls: string, icon: string, label: string, hint: string | undefined, run: () => void) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = cls;
+    b.textContent = `${icon} ${label}`;
+    if (hint) {
+      const small = document.createElement("small");
+      small.textContent = hint;
+      b.append(small);
+    }
+    b.addEventListener("click", (e) => { e.stopPropagation(); overlay.remove(); run(); });
+    return b;
+  };
+  head.append(make("touch-sheet-close", "✕", "닫기", undefined, () => {}));
+  box.append(head, ...items.map((item) => make(`touch-sheet-btn${item.hint ? " wide" : ""}`, item.icon, item.label, item.hint, item.run)));
+  overlay.append(box);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) overlay.remove(); });
+  parent.append(overlay);
+}
+
 // 디버그 HUD — URL 에 ?debug 있으면 FPS·프레임당 드로우콜 실시간 표시(WebGL draw 후킹). 모바일 실측용(콘솔 불필요).
 export function initDebugHud(): void {
   if (document.getElementById("dbg-hud")) return;
@@ -150,7 +189,7 @@ export function createTouchControls(parent: HTMLElement, cb: TouchControlsCallba
 
   const actions = document.createElement("div");
   actions.className = "touch-actions";
-  const attackBtn = btn("공격", "touch-attack");
+  const attackBtn = btn("👊 공격", "touch-attack"); // 안내 문구의 '👊 버튼'과 같은 그림
   // 점프·사용·R/T/F 버튼 제거 — 사용은 핫바 탭(=사용), 스킬은 스킬바 아이콘 탭(skillBar.ts).
   actions.append(attackBtn);
 
@@ -160,15 +199,16 @@ export function createTouchControls(parent: HTMLElement, cb: TouchControlsCallba
   menu.className = "touch-menu";
   const invBtn = btn("가방", "touch-menu-btn");
   const charBtn = btn("캐릭터", "touch-menu-btn"); // 캐릭터창(K) — 목걸이 착용·스탯 분배
-  const partyBtn = btn("파티", "touch-menu-btn"); // 인게임 파티 패널(데스크톱 O 키 대체)
-  const saveBtn = btn("저장", "touch-menu-btn");
-  const loadBtn = btn("불러오기", "touch-menu-btn"); // 숨겨진 데스크톱 불러오기 버튼 재사용
-  const newBtn = btn("새로시작", "touch-menu-btn"); // 인게임 새로시작(타이틀 복귀) — 데스크톱 .save-controls 가 터치서 숨겨져 누락됐던 기능 복원
-  const fsBtn = btn("⛶ 전체화면", "touch-menu-btn"); // 전체화면(주소창 숨김) — 아이콘만으론 불직관해 라벨 병기
-  menu.append(invBtn, charBtn, partyBtn, saveBtn, loadBtn, newBtn, fsBtn); // '지도' 버튼 제거 — 미니맵 탭으로 지도 열기(minimap.ts onTap)
+  const moreBtn = btn("메뉴", "touch-menu-btn"); // 나머지(저장·불러오기·파티·전체화면·새로시작)는 메뉴 창으로 — 화면을 덜 가리고 크게 누른다
+  menu.append(invBtn, charBtn, moreBtn); // '지도' 버튼 제거 — 미니맵 탭으로 지도 열기(minimap.ts onTap)
 
   controls.append(joystick, actions, menu);
   parent.append(lookZone, controls);
+
+  // '다음 할 일' 안내를 퀘스트 카드 바로 아래 줄로 — 같은 세로 칸에 쌓이므로 글이 길어져도 서로 겹치지 않는다.
+  const coach = parent.querySelector(".coach-beacon");
+  const hudColumn = parent.querySelector(".right-hud-column");
+  if (coach && hudColumn) hudColumn.append(coach);
 
   // ===== 입력 상태(스크래치 — 매 이동마다 할당 금지) =====
   let joystickId: number | null = null;
@@ -290,14 +330,10 @@ export function createTouchControls(parent: HTMLElement, cb: TouchControlsCallba
   window.addEventListener("touchend", onWindowEnd, { passive: false });
   window.addEventListener("touchcancel", onWindowEnd, { passive: false });
 
-  // 전체화면(주소창 숨김) — 토글 버튼 + 첫 조작 터치 1회 자동(둘 다 사용자 제스처라 정책 충족, 미지원은 무시)
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) void document.exitFullscreen?.();
-    else void document.documentElement.requestFullscreen?.().catch(() => {});
-  };
+  // 전체화면(주소창 숨김) — 메뉴 창의 버튼 + 첫 조작 터치 1회 자동(미지원은 무시). 오락실 앱 액자 안에서는 바깥 앱이 맡으므로 요청하지 않는다.
   let fsAuto = false;
   const autoFullscreen = () => {
-    if (fsAuto || document.fullscreenElement) return;
+    if (fsAuto || isInFrame() || document.fullscreenElement) return;
     fsAuto = true;
     void document.documentElement.requestFullscreen?.().catch(() => {});
   };
@@ -308,13 +344,14 @@ export function createTouchControls(parent: HTMLElement, cb: TouchControlsCallba
     tap(attackBtn, () => cb.interact()),
     tap(invBtn, () => cb.togglePanel("inventory")),
     tap(charBtn, () => cb.togglePanel("character")),
-    tap(partyBtn, () => cb.openParty()),
-    tap(saveBtn, () => cb.saveGame()),
-    // 불러오기: 숨겨진 데스크톱 [data-load-game] 버튼 재사용(콜백/main.ts 무수정)
-    tap(loadBtn, () => (document.querySelector("[data-load-game]") as HTMLElement | null)?.click()),
-    // 새로시작도 동일하게 숨겨진 데스크톱 [data-new-game] 재사용 — onNewGame(확인창 포함) 그대로 탐
-    tap(newBtn, () => (document.querySelector("[data-new-game]") as HTMLElement | null)?.click()),
-    tap(fsBtn, toggleFullscreen),
+    tap(moreBtn, () => showTouchMenu(parent, [
+      { icon: "💾", label: "저장", run: () => cb.saveGame() },
+      // 불러오기·새로시작: 숨겨진 데스크톱 버튼 재사용(콜백/main.ts 무수정) — 새로시작은 onNewGame 의 확인창을 그대로 거친다
+      { icon: "📂", label: "불러오기", run: () => (document.querySelector("[data-load-game]") as HTMLElement | null)?.click() },
+      { icon: "👥", label: "파티", run: () => cb.openParty() },
+      ...(isInFrame() ? [] : [{ icon: "⛶", label: document.fullscreenElement ? "전체화면 끄기" : "전체화면", run: toggleFullscreen }]),
+      { icon: "🏠", label: "새로시작", hint: "첫 화면으로 돌아가요", run: () => (document.querySelector("[data-new-game]") as HTMLElement | null)?.click() },
+    ])),
     () => {
       lookZone.removeEventListener("touchstart", autoFullscreen);
       joystick.removeEventListener("touchstart", autoFullscreen);
@@ -329,6 +366,7 @@ export function createTouchControls(parent: HTMLElement, cb: TouchControlsCallba
       window.removeEventListener("touchend", onWindowEnd);
       window.removeEventListener("touchcancel", onWindowEnd);
       for (const off of cleanups) off();
+      if (coach) parent.append(coach);
       lookZone.remove();
       controls.remove();
       document.body.classList.remove("touch-mode");

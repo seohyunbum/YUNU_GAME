@@ -1,3 +1,5 @@
+import { isInFrame } from "./platform";
+
 // leaf: main.ts 를 import 하지 않는다. 전역 window/history/document 만 다룬다.
 // 게임을 브라우저 기본 동작으로부터 보호하는 3가지 가드를 한곳에 모은다.
 //   1) 우클릭 컨텍스트 메뉴 — 페이지 전역에서 항상 차단(캡처 단계). 게임 내 우클릭 동작(설치/거래/대장간 등)은
@@ -11,6 +13,7 @@
 //   - 게임 진입(enterGameplayMode) → arm(): 트랩 1개 적재.
 //   - 게임 중 뒤로가기 → onPopState: 소비된 트랩을 다시 채워 항상 1개 유지(누수 0).
 //   - 타이틀 복귀(showTitleScreen) → disarm(): 우리가 민 트랩 1개 제거(타이틀 뒤로가기 정상화).
+//   - 액자(iframe) 안에서는 무장하지 않는다 — 뒤로가기는 바깥 오락실 앱의 것이다. 액자가 치워질 때 pagehide 가 저장한다.
 
 export interface NavigationGuardOptions {
   getGameStarted: () => boolean;
@@ -76,7 +79,7 @@ export function installNavigationGuard(opts: NavigationGuardOptions): Navigation
   // install 시에는 트랩을 밀지 않는다 — 타이틀에서는 정상 뒤로가기를 허용한다.
 
   const arm = () => {
-    if (armed) return; // 단일-트랩 불변 — 중복 적재 금지
+    if (armed || isInFrame()) return; // 단일-트랩 불변 — 중복 적재 금지
     armed = true;
     pushTrap();
   };

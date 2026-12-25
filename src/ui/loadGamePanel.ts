@@ -1,3 +1,5 @@
+import { isTouchDevice } from "../game/platform";
+
 export interface LoadGameSlotView {
   id: string;
   savedAt: string;
@@ -28,6 +30,14 @@ export interface LoadGamePanelCallbacks {
   // 자동저장 슬롯(실수 이탈 대비) 복구 — 수동 저장과 별개의 독립 슬롯
   onShowAutosave?: () => HistoryEntryView[];
   onRecoverAutosave?: (savedAt: string) => void;
+}
+
+// 터치 기기: 자동저장이 직접 저장한 것보다 새로우면(또는 직접 저장이 없으면) 자동저장을 맨 위에 펼쳐 먼저 권한다.
+// 폰·오락실 앱에서는 '저장'을 누르지 않고 나가는 일이 보통이라, 그냥 두면 옛 저장이 열려 놀던 만큼을 잃는다. 데스크톱은 종전 그대로(false).
+export function offersAutosaveFirst(saves: { savedAt: string }[], autosaves: { savedAt: string }[], touch = isTouchDevice()): boolean {
+  if (!touch || autosaves.length === 0) return false;
+  const newest = Math.max(...autosaves.map((entry) => Date.parse(entry.savedAt)));
+  return saves.every((slot) => !(Date.parse(slot.savedAt) >= newest));
 }
 
 // 마지막 불러오기 실패 사유 — 패널이 다시 열릴 때 빨간 배너로 보여준다 (타이틀 화면에선 HUD 메시지가 가려지기 때문)
@@ -64,12 +74,13 @@ export function renderLoadGamePanel(
   // 슬롯 번호는 위치 고정(저장 N)이고 '최근 저장' 표식만 실제 최신본(=max savedAt) 슬롯에 붙는다 — 덮어쓰기 패널과 동일 규칙.
   let recentSlotIndex = -1;
   for (let i = 0; i < saves.length; i += 1) if (recentSlotIndex < 0 || saves[i].savedAt > saves[recentSlotIndex].savedAt) recentSlotIndex = i;
+  const autosaveFirst = offersAutosaveFirst(saves, callbacks.onShowAutosave?.() ?? []);
   panelEl.innerHTML = `
       <section class="panel load-panel">
         <header>
           <div>
             <h2>저장 파일 불러오기</h2>
-            <p class="inventory-subtitle">${saves.length > 0 ? "불러올 시점을 선택하세요. 선택하면 그 저장 시점부터 이어서 플레이합니다." : "아직 불러올 저장 파일이 없습니다."}</p>
+            <p class="inventory-subtitle">${autosaveFirst ? "맨 위 '이어하기'를 누르면 마지막에 놀던 곳부터 시작해요." : saves.length > 0 ? "불러올 시점을 선택하세요. 선택하면 그 저장 시점부터 이어서 플레이합니다." : "아직 불러올 저장 파일이 없습니다."}</p>
             ${pendingNotice ? `<p class="load-panel-notice">⚠ ${escapeHtml(pendingNotice)}</p>` : ""}
           </div>
           <div class="save-file-actions">
@@ -99,7 +110,7 @@ export function renderLoadGamePanel(
                   )
                   .join("")}
               </div>`
-            : `<div class="empty-inventory">저장 버튼을 눌러 진행 상황을 먼저 저장하세요.</div>`
+            : autosaveFirst ? "" : `<div class="empty-inventory">저장 버튼을 눌러 진행 상황을 먼저 저장하세요.</div>`
         }
       </section>
     `;
@@ -117,12 +128,12 @@ export function renderLoadGamePanel(
     const entries = callbacks.onShowAutosave();
     autosavePanel.innerHTML = entries.length === 0
       ? `<p class="inventory-subtitle">자동저장이 아직 없습니다. 게임 도중·이탈 시 자동으로 별도 슬롯에 저장됩니다.</p>`
-      : `<p class="inventory-subtitle">자동저장 (실수로 나갔을 때 대비) — <strong>직접 저장한 파일을 덮어쓰지 않는 별도 슬롯</strong>입니다. 직전 진행 시점부터 이어서 플레이할 수 있습니다.</p>` +
+      : (autosaveFirst ? "" : `<p class="inventory-subtitle">자동저장 (실수로 나갔을 때 대비) — <strong>직접 저장한 파일을 덮어쓰지 않는 별도 슬롯</strong>입니다. 직전 진행 시점부터 이어서 플레이할 수 있습니다.</p>`) +
         entries
           .map(
             (entry) => `<article class="save-card save-autosave-card">
-              <div><strong>${escapeHtml(entry.label)}</strong><p>${escapeHtml(entry.summary)}</p></div>
-              <button data-recover-autosave="${escapeHtml(entry.savedAt)}">이 자동저장으로 이어하기</button>
+              <div><strong>${autosaveFirst ? "자동저장 · " : ""}${escapeHtml(entry.label)}</strong><p>${escapeHtml(entry.summary)}</p></div>
+              <button data-recover-autosave="${escapeHtml(entry.savedAt)}">${autosaveFirst ? "이어하기" : "이 자동저장으로 이어하기"}</button>
             </article>`,
           )
           .join("");
@@ -137,6 +148,7 @@ export function renderLoadGamePanel(
       });
     });
   });
+  if (autosaveFirst) panelEl.querySelector<HTMLButtonElement>("[data-show-autosave]")?.click();
   const historyPanel = panelEl.querySelector<HTMLElement>("[data-history-panel]");
   panelEl.querySelector<HTMLButtonElement>("[data-show-history]")?.addEventListener("click", () => {
     if (!historyPanel || !callbacks.onShowHistory) return;
