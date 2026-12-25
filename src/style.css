@@ -4488,6 +4488,14 @@ body.touch-mode .right-hud-column {
   gap: 6px;
   transform: translateX(-50%);
 }
+/* 가로 폭 720px 아래(작은 폰, SEO 오락실 막대 옆)에서는 가운데에 두면 '메뉴' 단추를 덮는다 — 왼쪽 단추 줄 바로 옆에서 시작한다. */
+@media (orientation: landscape) and (max-width: 720px) {
+  body.touch-mode .right-hud-column {
+    left: calc(186px + env(safe-area-inset-left));
+    width: min(340px, calc(100vw - 308px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+    transform: none;
+  }
+}
 body.touch-mode .right-hud-column .objective {
   inset: auto;
   width: 100%;
